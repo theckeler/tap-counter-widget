@@ -18,9 +18,12 @@ A fun side project. Take it apart and mess with it.
 - Big count for today, a yellow Tap button and an undo button.
 - Medium and larger sizes add a 7-day bar chart. The largest sizes add a 4-week dot grid, best day and 7-day average.
 - Lock Screen (circular, rectangular, inline) and a Control Center control.
-- Every tap is saved in the widget's own state: the last 100 tap times, a count per day for 60 days and an all-time total.
+- Every tap is saved in the widget's own state at once, with no network: the last 100 tap times, a count per day for 60 days and an all-time total.
+- Each tap also joins a queue. The widget's refresh (about every 15 minutes, when iOS allows it) sends the queue to your Worker in batches of 50, so taps made offline are not lost. Undo is sent the same way. A tap that stays unsent for more than 6 days is dropped, because the Worker refuses older ones.
 
-**Status:** the widget currently keeps its log on the phone only. Sending taps to the API below is not wired in yet.
+**Setup:** deploy the Worker (below), then replace `YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev` with your Worker's address in both `widget/widget.js` (the `API` line) and `widget/widget.json` (`hosts`). Adding a host resets the widget's saved state.
+
+**Status:** the Worker side was deployed and its open endpoints tested with a real request. The widget's queue logic passes a fake-network test and the layout checker. It has not been tried on a real iPhone, so the real sync and the first-tap behavior are unverified.
 
 ## The API (`tap-api/`)
 
@@ -34,7 +37,7 @@ A Worker that stores one row per tap in D1.
 
 Because the write endpoints are open, anyone who learns your Worker address can add fake taps. The brake limits the damage, but don't treat the count as tamper-proof.
 
-**Status:** written but not deployed or tested.
+**Status:** deployed once and `POST /tap`, `POST /undo` and the key check on `/count` were tested. Reading `/count` with a key is not tested yet.
 
 ### Deploy it
 

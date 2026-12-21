@@ -1,5 +1,8 @@
-// Tap counter: one tap adds 1. Every tap is written into ctx.state at once: a log of the last 100 tap times,
-// a count for each day (60 days), and an all-time total. Nothing leaves the phone.
+// Tap counter: one tap adds 1. Every tap is written into ctx.state at once (instant, no network): a log of the
+// last 100 tap times, a count for each day (60 days), and an all-time total. Each tap also joins a queue
+// (`unsent`) that load() sends to the Worker in tap-api/ at the next refresh, so a tap is never lost offline.
+const API = "https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev";
+const KEEP = 6 * 86400000, MAX_UNSENT = 300;   // the Worker refuses taps older than 7 days
 const P = c => ({ light: c, dark: c });
 const FADE = { color: "#FFFFFF", opacity: 0.45 }, FAINT = { color: "#FFFFFF", opacity: 0.2 };
 
@@ -42,20 +45,30 @@ const tapWord = n => (n === 1 ? "1 tap" : n + " taps");
 
 widget = {
   layout: 2,
-  initialState: { log: {}, taps: [], total: 0 },
-  refreshMinutes: 720,
+  initialState: { log: {}, taps: [], total: 0, unsent: [], undone: [] },
+  refreshMinutes: 15,   // how often the queue is sent
   timeline(ctx) { return midnights(ctx.now); },   // the count is back at 0 at midnight, with no tap
+  async load(ctx) {
+    // Send what is queued. A bad answer or no network throws, so the queue stays and the host says it could not sync.
+    const s = ctx.state, post = async (path, body) => { const r = await fetch(API + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); if (!r.ok) throw new Error("sync " + r.status); };
+    s.unsent = (s.unsent ?? []).filter(t => ctx.now - t.at < KEEP);
+    while (s.unsent.length) { const batch = s.unsent.slice(0, 50); await post("/tap", { taps: batch }); s.unsent = s.unsent.slice(batch.length); }
+    while ((s.undone ?? []).length) { const at = s.undone[0]; await post("/undo", { at }); s.undone = s.undone.slice(1); }
+  },
   actions: {
     tap(ctx) {
       const s = ctx.state, d = dayOf(ctx.now, ctx.timeZone);
       s.log[d] = (s.log[d] ?? 0) + 1; s.total += 1; s.taps = [...s.taps, ctx.now].slice(-100);
       s.log = Object.fromEntries(Object.entries(s.log).filter(([k]) => d - k < 60));
+      s.unsent = [...(s.unsent ?? []), { at: ctx.now, day: d }].slice(-MAX_UNSENT);
     },
     undo(ctx) {
       const s = ctx.state, l = s.taps[s.taps.length - 1];
       if (!l) return;
-      const d = dayOf(l, ctx.timeZone);
+      const d = dayOf(l, ctx.timeZone), queued = (s.unsent ?? []).some(t => t.at === l);
       s.log[d] = Math.max(0, (s.log[d] ?? 0) - 1); s.total = Math.max(0, s.total - 1); s.taps = s.taps.slice(0, -1);
+      if (queued) s.unsent = s.unsent.filter(t => t.at !== l);   // never sent: just forget it
+      else s.undone = [...(s.undone ?? []), l].slice(-MAX_UNSENT);   // already sent: tell the Worker at the next refresh
     },
   },
   render(ctx) {

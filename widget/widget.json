@@ -1,1 +1,28 @@
-{"skill": "ac03dee0.91f9f9a8", "harness": "1.1", "name": "Tap Counter", "prompt": "An iPhone widget I tap to count taps, and it records every tap", "look": {"level": 3, "style": "Clicker block", "idea": "How many taps today, with the last week", "hero": "Today's count in a dark clicker block with a yellow thumb button", "palette": "black, yellow", "type": "rounded, count 48 bold, 34 in small", "archetype": "number"}, "hosts": [], "location": false, "settings": [], "connector": null, "updates": [{"kind": "clock", "origin": "inferred", "every": 1440}]}
+{
+ "skill": "e448275f.c38a050b",
+ "harness": "1.1",
+ "name": "Tap Counter",
+ "prompt": "An iPhone widget I tap to count taps, and it records every tap, also to a database I can read from an API",
+ "look": {
+  "level": 3,
+  "style": "Clicker block",
+  "idea": "How many taps today, with the last week",
+  "hero": "Today's count in a dark clicker block with a yellow thumb button",
+  "palette": "black, yellow",
+  "type": "rounded, count 48 bold, 34 in small",
+  "archetype": "number"
+ },
+ "hosts": [
+  "YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev"
+ ],
+ "location": false,
+ "settings": [],
+ "connector": null,
+ "updates": [
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 1440
+  }
+ ]
+}
